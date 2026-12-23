@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+requests
+python-multipart
+faster-whisper
+piper-tts
+av==17.0.1
