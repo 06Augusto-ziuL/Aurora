@@ -59,17 +59,40 @@ async function enviarMensagem(textoOverride) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pergunta: texto, historico: state.historico }),
     });
-
     if (!res.ok) throw new Error(`Erro ${res.status}`);
-    const data = await res.json();
 
-    loadingEl.remove();
-    adicionarMensagem('assistant', data.resposta);
+    const leitor = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let resposta = '';
+    let balao = null;
+
+    while (true) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const linhas = buffer.split('\n');
+      buffer = linhas.pop(); // guarda a linha incompleta
+
+      for (const linha of linhas) {
+        const evento = JSON.parse(linha);
+        if (evento.tipo === 'texto') {
+          if (!balao) {
+            loadingEl.remove(); // os três pontos ficam até a 1ª palavra
+            balao = adicionarMensagem('assistant', '');
+          }
+          resposta += evento.conteudo;
+          balao.textContent = resposta;
+          messagesEl.scrollTop = messagesEl.scrollHeight;
+        } else if (evento.tipo === 'audio') {
+          carregarAudio();
+        }
+      }
+    }
 
     state.historico.push({ role: 'user', content: texto });
-    state.historico.push({ role: 'assistant', content: data.resposta });
-
-    await carregarAudio();
+    state.historico.push({ role: 'assistant', content: resposta });
 
   } catch (err) {
     loadingEl.remove();
@@ -215,7 +238,6 @@ async function processarAudioGravado() {
   try {
     const res = await fetch('/transcrever', { method: 'POST', body: formData });
     if (!res.ok) throw new Error(`Erro ${res.status}`);
-    const data = await res.json();
     const texto = data.texto.trim();
 
     if (texto) {

@@ -5,15 +5,16 @@ server.py — Backend FastAPI do Papoi
 import os
 import shutil
 import tempfile
+import json
 from pathlib import Path
 from fastapi import FastAPI, UploadFile, File, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 from pydantic import BaseModel
 
 # Importações do core (permanecem funcionais a partir da raiz do projeto)
-from core.llm_client import perguntar
+from core.llm_client import perguntar_stream
 from core.tts_engine import sintetizar_voz
 from core.stt_engine import transcrever
 from core.config import AUDIO_OUTPUT
@@ -57,18 +58,22 @@ class TranscricaoResponse(BaseModel):
 
 # ── Endpoints da API ──────────────────────────────────────────────────────────
 
-@app.post("/chat", response_model=ChatResponse)
-async def chat(req: ChatRequest):
+@app.post("/chat")
+def chat(req: ChatRequest):
     if not req.pergunta.strip():
         raise HTTPException(status_code=400, detail="Pergunta vazia.")
 
-    # Converte o histórico recebido para o formato aceito pelo llm_client
     historico = [{"role": m.role, "content": m.content} for m in req.historico]
-    
-    resposta = perguntar(req.pergunta, historico)
-    sintetizar_voz(resposta)
 
-    return ChatResponse(resposta=resposta, audio_path="/audio")
+    def eventos():
+        partes = []
+        for pedaco in perguntar_stream(req.pergunta, historico):
+            partes.append(pedaco)
+            yield json.dumps({"tipo": "texto", "conteudo": pedaco}) + "\n"
+        sintetizar_voz("".join(partes))  # só depois do texto pronto
+        yield json.dumps({"tipo": "audio"}) + "\n"
+
+    return StreamingResponse(eventos(), media_type="application/x-ndjson")
 
 @app.post("/transcrever", response_model=TranscricaoResponse)
 async def transcrever_audio(arquivo: UploadFile = File(...)):

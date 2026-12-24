@@ -1,36 +1,39 @@
 import requests
+import json
 from core.config import OLLAMA_MODEL, OLLAMA_URL, OLLAMA_TEMPERATURE, OLLAMA_NUM_CTX
 from core.prompts import SYSTEM_PROMPT
 
-def perguntar(pergunta: str, historico: list) -> str:
-    message_prompt = [
+def perguntar_stream(pergunta: str, historico: list):
+    mensagens = [
         {"role": "system", "content": SYSTEM_PROMPT}
     ]
-    message_prompt.extend(normalizar_historico(historico))
-    message_prompt.append({"role": "user", "content": pergunta})
+    mensagens.extend(normalizar_historico(historico))
+    mensagens.append({"role": "user", "content": pergunta})
 
     payload = {
         "model": OLLAMA_MODEL,
-        "messages": message_prompt,
+        "messages": mensagens,
         "think": True,
         "options": {
             "temperature": OLLAMA_TEMPERATURE,
             "num_ctx": OLLAMA_NUM_CTX
         },
-        "stream": False
+        "stream": True
     }
 
     try:
-        resposta = requests.post(OLLAMA_URL, json=payload)
-        resposta.raise_for_status()
-        dados = resposta.json()
-        return dados["message"]["content"]
-    except requests.exceptions.ConnectionError:
-        return "Erro: não foi possível conectar ao Ollama. Verifique se o serviço está funcionando corretamente."
-    except requests.exceptions.HTTPError as e:
-        return f"Erro na requisição: {e}"
-    except KeyError:
-        return "Erro: resposta inesperada do Ollama."
+        with requests.post(OLLAMA_URL, json=payload, stream=True, timeout=300) as r:
+            r.raise_for_status()
+            for linha in r.iter_lines():
+                if not linha:
+                    continue
+                
+                pedaco = json.loads(linha).get("message", {}).get("content", "")
+                if pedaco:
+                    yield pedaco # entrega um pedaço e continua
+    except requests.exceptions.RequestException as e:
+        yield f"Erro ao falar com o Ollama: {e}"
+        
     
 def normalizar_historico(historico: list) -> list:
     normalizado = []
