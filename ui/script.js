@@ -22,6 +22,11 @@ const transPreview  = document.getElementById('transcription-preview');
 const SILENCE_THRESHOLD = 15; // Ajuste de sensibilidade do volume (0-255)
 const SILENCE_MS = 1500;      // Milissegundos em silêncio para interromper
 
+function formatar(texto) {
+  const html = marked.parse(texto, { breaks: true });
+  return DOMPurify.sanitize(html);
+}
+
 function adicionarMensagem(role, texto) {
   placeholderEl.style.display = 'none';
   const div = document.createElement('div');
@@ -83,7 +88,7 @@ async function enviarMensagem(textoOverride) {
             balao = adicionarMensagem('assistant', '');
           }
           resposta += evento.conteudo;
-          balao.textContent = resposta;
+          balao.innerHTML = formatar(resposta);
           messagesEl.scrollTop = messagesEl.scrollHeight;
         } else if (evento.tipo === 'audio') {
           carregarAudio();
