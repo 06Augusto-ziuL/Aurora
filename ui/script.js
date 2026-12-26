@@ -133,7 +133,7 @@ async function toggleMic() {
   }
 }
 
-async function iniciarGravacao() {
+async function iniciarGravacao(usarSilencio = true) {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     state.chunks = [];
@@ -167,7 +167,7 @@ async function iniciarGravacao() {
     transPreview.textContent = 'Gravando... Pode falar!';
     transPreview.style.display = 'block';
 
-    monitorarSilencioWebAudio(stream);
+    if (usarSilencio) monitorarSilencioWebAudio(stream);
 
   } catch (err) {
     alert('Não foi possível acessar o microfone: ' + err.message);
@@ -244,6 +244,7 @@ async function processarAudioGravado() {
   try {
     const res = await fetch('/transcrever', { method: 'POST', body: formData });
     if (!res.ok) throw new Error(`Erro ${res.status}`);
+    const data = await res.json();
     const texto = data.texto.trim();
 
     if (texto) {
@@ -385,3 +386,27 @@ function alternarVoz() {
 }
 
 atualizarVozBtn();
+
+let teclaPressionada = false;
+
+function soltarAtalho() {
+  if (!teclaPressionada) return;
+  teclaPressionada = false;
+  pararGravacao();
+}
+
+document.addEventListener('keydown', async e => {
+  if (!e.ctrlKey || e.code !== 'Space') return;
+  e.preventDefault();
+  if (e.repeat || state.gravando) return;
+
+  teclaPressionada = true;
+  await iniciarGravacao(false);
+  if (!teclaPressionada) pararGravacao();
+});
+
+document.addEventListener('keyup', e => {
+  if (e.code === 'Space' || e.key === 'Control') soltarAtalho();
+});
+
+window.addEventListener('blur', soltarAtalho);
