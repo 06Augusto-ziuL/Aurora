@@ -3,7 +3,8 @@ const state = {
   gravando: false,
   mediaRecorder: null,
   chunks: [],
-  audioCtx: null
+  audioCtx: null,
+  vozAtiva: localStorage.getItem('voz') !== 'off'
 };
 
 const messagesEl    = document.getElementById('messages');
@@ -62,7 +63,7 @@ async function enviarMensagem(textoOverride) {
     const res = await fetch('/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pergunta: texto, historico: state.historico }),
+      body: JSON.stringify({ pergunta: texto, historico: state.historico, voz: state.vozAtiva }),
     });
     if (!res.ok) throw new Error(`Erro ${res.status}`);
 
@@ -90,7 +91,7 @@ async function enviarMensagem(textoOverride) {
           resposta += evento.conteudo;
           balao.innerHTML = formatar(resposta);
           messagesEl.scrollTop = messagesEl.scrollHeight;
-        } else if (evento.tipo === 'audio') {
+        } else if (evento.tipo === 'audio' && state.vozAtiva) {
           carregarAudio();
         }
       }
@@ -365,3 +366,22 @@ audioEl.addEventListener('ended', () => {
 
   draw();
 })();
+
+const vozBtn = document.getElementById('voz-btn');
+
+function atualizarVozBtn() {
+  vozBtn.textContent = state.vozAtiva ? '🔊' : '🔇';
+  vozBtn.title = state.vozAtiva ? 'Desligar voz' : 'Ligar voz';
+}
+
+function alternarVoz() {
+  state.vozAtiva = !state.vozAtiva;
+  localStorage.setItem('voz', state.vozAtiva ? 'on' : 'off');
+  if (!state.vozAtiva) {
+    audioEl.pause();
+    playerPanel.classList.add('hidden');
+  }
+  atualizarVozBtn();
+}
+
+atualizarVozBtn();

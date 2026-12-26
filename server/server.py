@@ -48,6 +48,7 @@ class MensagemHistorico(BaseModel):
 class ChatRequest(BaseModel):
     pergunta: str
     historico: list[MensagemHistorico] = []
+    voz: bool = True
 
 class ChatResponse(BaseModel):
     resposta: str
@@ -70,8 +71,9 @@ def chat(req: ChatRequest):
         for pedaco in perguntar_stream(req.pergunta, historico):
             partes.append(pedaco)
             yield json.dumps({"tipo": "texto", "conteudo": pedaco}) + "\n"
-        sintetizar_voz("".join(partes))  # só depois do texto pronto
-        yield json.dumps({"tipo": "audio"}) + "\n"
+        if req.voz:
+            sintetizar_voz("".join(partes))
+            yield json.dumps({"tipo": "audio"}) + "\n"
 
     return StreamingResponse(eventos(), media_type="application/x-ndjson")
 

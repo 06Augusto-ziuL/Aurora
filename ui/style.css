@@ -6,7 +6,7 @@
   --surface:   #131313;  /* painéis */
   --surface2:  #1c1c1c;  /* balões e campos */
   --border:    #2e2e2e;
-  --purple:    #0f766e;  /* botões e seu balão */
+  --purple:    #0f766e;  /* botões e balão */
   --purple-lt: #2dd4bf;  /* destaques */
   --purple-dk: #115e59;  /* botões no hover */
   --text:      #e5e5e5;
@@ -224,7 +224,7 @@ header p { color: var(--text-dim); font-size: 0.85rem; }
   align-items: flex-end;
 }
 
-#mic-btn {
+#mic-btn, #voz-btn {
   width: 42px;
   height: 42px;
   flex-shrink: 0;
@@ -240,7 +240,7 @@ header p { color: var(--text-dim); font-size: 0.85rem; }
   font-size: 1.1rem;
 }
 
-#mic-btn:hover { background: #1e2035; border-color: var(--purple); }
+#mic-btn:hover, #voz-btn:hover { background: #1e2035; border-color: var(--purple); }
 
 #mic-btn.recording {
   background: #3b1060;
